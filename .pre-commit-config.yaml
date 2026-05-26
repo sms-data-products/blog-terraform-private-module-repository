@@ -1,0 +1,40 @@
+exclude: 'CHANGELOG\.md'
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+      - id: check-added-large-files
+      - id: check-merge-conflict
+
+  - repo: https://github.com/antonbabenko/pre-commit-terraform
+    rev: v1.104.0
+    hooks:
+      - id: terraform_fmt
+        args:
+          - --args=-recursive
+
+      - id: terraform_validate
+
+      # DOCS: Inject inputs/outputs into README.
+      - id: terraform_docs
+        args:
+          - --args=--output-mode=inject
+          - --args=--output-file=README.md
+          - --args=--lockfile=false
+
+      # TFLINT: Use "__GIT_WORKING_DIR__" to find the config at the repo root
+      - id: terraform_tflint
+        args:
+          - --args=--config=__GIT_WORKING_DIR__/.tflint.hcl
+
+      # CHECKOV: Static analysis security scanning
+      - id: terraform_checkov
+        args:
+          - --args=--quiet
+          - --args=--compact
+          - --args=--config-file=__GIT_WORKING_DIR__/.checkov.yaml

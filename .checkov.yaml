@@ -1,0 +1,19 @@
+skip-check:
+  # S3 access logging: acceptable to omit on the logging bucket itself
+  - CKV_AWS_18
+  # S3 Object Lock: not required for all buckets
+  - CKV2_AWS_61
+  # Ensure CloudTrail is enabled: out of scope for individual modules
+  - CKV2_AWS_10
+  # abort_incomplete_multipart_upload is set via dynamic block; checkov cannot
+  # evaluate it statically but the block is present in s3-bucket/main.tf
+  - CKV_AWS_300
+  # Terraform registry versions are immutable; publishers cannot overwrite a
+  # released version. CKV_TF_1 targets mutable git tags, not registry sources.
+  - CKV_TF_1
+  # S3 event notifications: an architectural decision for the consumer, not a
+  # security requirement enforced at the module level.
+  - CKV2_AWS_62
+  # S3 cross-region replication: a DR decision for the consumer based on their
+  # RPO/RTO requirements; not appropriate to mandate in a general-purpose module.
+  - CKV_AWS_144

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "packages": {
+    "vpc": {
+      "component": "vpc",
+      "release-type": "terraform-module",
+      "include-component-in-tag": true
+    },
+    "s3-bucket": {
+      "component": "s3-bucket",
+      "release-type": "terraform-module",
+      "include-component-in-tag": true
+    },
+    "sns-topic": {
+      "component": "sns-topic",
+      "release-type": "terraform-module",
+      "include-component-in-tag": true
+    },
+    "lambda": {
+      "component": "lambda",
+      "release-type": "terraform-module",
+      "include-component-in-tag": true
+    }
+  }
+}

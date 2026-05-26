@@ -1,0 +1,88 @@
+name: Pre-Commit
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  pre-commit:
+    runs-on: ubuntu-latest
+    if: "${{ !contains(github.event.head_commit.message, 'chore(main): release') }}"
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0 # Required to calculate git diffs
+
+      # 1. Install Terraform
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@5e8dbf3c6d9deaf4193ca7a8fb23f2ac83bb6c85 # v4.0.0
+        with:
+          terraform_version: 1.5.7
+
+      # 2. Install TFLint
+      - name: Install TFLint
+        uses: terraform-linters/setup-tflint@b480b8fcdaa6f2c577f8e4fa799e89e756bb7c93 # v6.2.2
+        with:
+          tflint_version: v0.60.0
+
+      # 3. Install Terraform Docs
+      - name: Install Terraform Docs
+        run: |
+          curl -Lo ./terraform-docs.tar.gz https://github.com/terraform-docs/terraform-docs/releases/download/v0.20.0/terraform-docs-v0.20.0-linux-amd64.tar.gz
+          tar -xzf terraform-docs.tar.gz
+          chmod +x terraform-docs
+          sudo mv terraform-docs /usr/local/bin/terraform-docs
+
+      # 4. Install Python
+      - name: Install Python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.12'
+
+      # 5. Install Checkov
+      - name: Install Checkov
+        run: pip install checkov==3.2.524
+
+      # 6. Set Base Ref (The "Smart" Logic)
+      # We calculate the comparison point once and make it available to all steps.
+      - name: Set Base Ref
+        id: base_ref
+        run: |
+          if [ "${{ github.event_name }}" == "pull_request" ]; then
+            echo "BASE_REF=origin/${{ github.base_ref }}" >> $GITHUB_ENV
+            git fetch origin ${{ github.base_ref }}
+          else
+            echo "BASE_REF=HEAD^" >> $GITHUB_ENV
+          fi
+
+      # 7. Terraform Init (Changed Modules Only)
+      - name: Terraform Init (Changed Modules Only)
+        run: |
+          echo "Detecting changes against ${{ env.BASE_REF }}..."
+
+          CHANGED_DIRS=$(git diff --name-only ${{ env.BASE_REF }} HEAD | grep '\.tf$' | xargs -I {} dirname {} | sort -u)
+
+          if [ -z "$CHANGED_DIRS" ]; then
+            echo "No Terraform changes detected. Skipping init."
+          else
+            echo "Initializing the following changed modules:"
+            echo "$CHANGED_DIRS"
+            for dir in $CHANGED_DIRS; do
+              if [ -f "$dir/main.tf" ]; then
+                echo "--> Initializing $dir"
+                terraform -chdir="$dir" init -backend=false
+              fi
+            done
+          fi
+
+      # 8. Run Pre-Commit (Changed Files Only)
+      # We override the default "--all-files" behavior by explicitly asking
+      # pre-commit to only check the difference between the BASE_REF and HEAD.
+      - name: Run Pre-Commit
+        uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
+        with:
+          extra_args: --from-ref ${{ env.BASE_REF }} --to-ref HEAD
