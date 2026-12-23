@@ -16,6 +16,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0 # Required to calculate git diffs
+          persist-credentials: false
 
       # 1. Install Terraform
       - name: Install Terraform
@@ -47,24 +48,15 @@ jobs:
       - name: Install Checkov
         run: pip install checkov==3.2.524
 
-      # 6. Set Base Ref (The "Smart" Logic)
-      # We calculate the comparison point once and make it available to all steps.
-      - name: Set Base Ref
-        id: base_ref
-        run: |
-          if [ "${{ github.event_name }}" == "pull_request" ]; then
-            echo "BASE_REF=origin/${{ github.base_ref }}" >> $GITHUB_ENV
-            git fetch origin ${{ github.base_ref }}
-          else
-            echo "BASE_REF=HEAD^" >> $GITHUB_ENV
-          fi
-
-      # 7. Terraform Init (Changed Modules Only)
+      # 6. Terraform Init (Changed Modules Only)
+      # HEAD^1 is the base on both events: for pull_request, checkout uses the PR
+      # merge commit, whose first parent is the target branch; for push, it is the
+      # previous commit on main. Do not use github.base_ref here (template injection).
       - name: Terraform Init (Changed Modules Only)
         run: |
-          echo "Detecting changes against ${{ env.BASE_REF }}..."
+          echo "Detecting changes against HEAD^1..."
 
-          CHANGED_DIRS=$(git diff --name-only ${{ env.BASE_REF }} HEAD | grep '\.tf$' | xargs -I {} dirname {} | sort -u)
+          CHANGED_DIRS=$(git diff --name-only HEAD^1 HEAD | grep '\.tf$' | xargs -I {} dirname {} | sort -u)
 
           if [ -z "$CHANGED_DIRS" ]; then
             echo "No Terraform changes detected. Skipping init."
@@ -79,10 +71,10 @@ jobs:
             done
           fi
 
-      # 8. Run Pre-Commit (Changed Files Only)
+      # 7. Run Pre-Commit (Changed Files Only)
       # We override the default "--all-files" behavior by explicitly asking
-      # pre-commit to only check the difference between the BASE_REF and HEAD.
+      # pre-commit to only check the difference between HEAD^1 and HEAD.
       - name: Run Pre-Commit
         uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
         with:
-          extra_args: --from-ref ${{ env.BASE_REF }} --to-ref HEAD
+          extra_args: --from-ref HEAD^1 --to-ref HEAD
